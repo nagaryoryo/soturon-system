@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>提出システム - ログイン</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background-color: #e5e7eb; }
+        .input-error { border-color: #ef4444; }
+        .hover\:shadow-3xl:hover { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05); }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white p-8 rounded-xl shadow-2xl w-full max-w-md transition-all duration-300 hover:shadow-3xl">
+        <h1 class="text-3xl font-extrabold text-indigo-700 mb-6 text-center">
+            卒論・修論 提出状況確認<br>システム（教員用）
+        </h1>
+        
+        <p class="text-center text-gray-600 mb-8 border-b pb-4">
+            学籍情報を入力して確認
+        </p>
+
+        <form id="studentIdForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">学生種別</label>
+                <div class="flex space-x-4">
+                    <label class="inline-flex items-center p-3 border border-indigo-200 rounded-lg shadow-sm cursor-pointer transition duration-150 ease-in-out hover:bg-indigo-50 w-1/2 justify-center">
+                        <input type="radio" name="category" value="undergrad" required class="form-radio h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded-full">
+                        <span class="ml-2 text-sm font-medium text-gray-700">学部生</span>
+                    </label>
+                    <label class="inline-flex items-center p-3 border border-indigo-200 rounded-lg shadow-sm cursor-pointer transition duration-150 ease-in-out hover:bg-indigo-50 w-1/2 justify-center">
+                        <input type="radio" name="category" value="grad" required class="form-radio h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded-full">
+                        <span class="ml-2 text-sm font-medium text-gray-700">院生</span>
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <label for="year" class="block text-sm font-medium text-gray-700 mb-2">年度 (下2桁)</label>
+                <input type="text" id="year" name="year" required maxlength="2" pattern="\d{2}" placeholder="例: 22 " 
+                       class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out">
+                <p id="year-error" class="mt-1 text-xs text-red-500 hidden">2桁の数字を入力してください。</p>
+            </div>
+
+            <div>
+                <label for="digits" class="block text-sm font-medium text-gray-700 mb-2">学籍番号 下4桁</label>
+                <input type="text" id="digits" name="digits" required maxlength="4" pattern="\d{4}" placeholder="例: 0068"
+                       class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out">
+                <p id="digits-error" class="mt-1 text-xs text-red-500 hidden">4桁の数字を入力してください。</p>
+            </div>
+
+            <button type="submit"
+                    class="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-md text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out transform active:scale-98">
+                状況確認ページへ遷移
+            </button>
+        </form>
+
+        <div id="message-box" class="mt-4 p-3 bg-red-100 border border-red-400 text-red-700 rounded-lg hidden" role="alert">
+            <p id="message-text">エラーが発生しました。</p>
+        </div>
+        
+        <div class="mt-6 pt-6 border-t border-gray-200">
+             <h2 class="text-xl font-bold text-gray-700 mb-4">教員の方へ</h2>
+             <form id="teacherForm" action="{{ url_for('teacher_home') }}" method="GET" class="space-y-3">
+                 <input type="password" name="password" id="teacher-password" required placeholder="パスワードを入力 ：pass" 
+                       class="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 transition duration-150 ease-in-out">
+                 <button type="submit"
+                    class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-indigo-700 bg-indigo-100 hover:bg-indigo-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition duration-150 ease-in-out">
+                    教員用: 研究室提出一覧へ
+                 </button>
+                 <p id="teacher-error" class="mt-1 text-sm text-red-500 hidden text-center font-medium">パスワードが正しくありません。</p>
+             </form>
+        </div>
+            <div class="mt-8 pt-4 border-t border-gray-200">
+            <a href="{{ url_for('home') }}" 
+               class="inline-flex items-center text-gray-500 hover:text-gray-700 text-sm font-medium">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+                </svg>
+                学生向けホームへ
+            </a>
+        </div>
+    </div>
+
+
+    <script>
+        document.getElementById('studentIdForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const category = document.querySelector('input[name="category"]:checked');
+            const yearInput = document.getElementById('year');
+            const digitsInput = document.getElementById('digits');
+            const messageBox = document.getElementById('message-box');
+            const messageText = document.getElementById('message-text');
+
+            // 学生フォームのエラーメッセージをリセット
+            messageBox.classList.add('hidden');
+            let isValid = true;
+            
+            const year = yearInput.value.trim();
+            const digits = digitsInput.value.trim();
+            
+            // 全てが入力されているかのチェック
+            if (!category || !year || !digits) {
+                messageText.textContent = '学生種別、年度、学籍番号の全てを選択・入力してください。';
+                messageBox.classList.remove('hidden');
+                isValid = false;
+            }
+
+            // 年度入力のチェック
+            const yearError = document.getElementById('year-error');
+            yearInput.classList.remove('input-error');
+            yearError.classList.add('hidden');
+            if (!/^\d{2}$/.test(year)) {
+                yearInput.classList.add('input-error');
+                yearError.classList.remove('hidden');
+                isValid = false;
+            }
+
+            // 学籍番号下4桁のチェック
+            const digitsError = document.getElementById('digits-error');
+            digitsInput.classList.remove('input-error');
+            digitsError.classList.add('hidden');
+            if (!/^\d{4}$/.test(digits)) {
+                digitsInput.classList.add('input-error');
+                digitsError.classList.remove('hidden');
+                isValid = false;
+            }
+
+            if (!isValid) {
+                return;
+            }
+
+            let studentId;
+            const selectedCategory = category.value;
+
+            if (selectedCategory === 'undergrad') {
+                studentId = `都${year}-${digits}`;
+            } else if (selectedCategory === 'grad') {
+                studentId = `${year}M${digits}`;
+            } else {
+                messageText.textContent = '学生種別の選択にエラーが発生しました。';
+                messageBox.classList.remove('hidden');
+                return;
+            }
+
+            // 成功した場合のみ遷移
+            window.location.href = `/${encodeURIComponent(studentId)}`;
+        });
+
+        // 教員用フォームのバリデーションを追加
+        document.getElementById('teacherForm').addEventListener('submit', function(e) {
+            const passwordInput = document.getElementById('teacher-password');
+            const teacherError = document.getElementById('teacher-error');
+            const correctPassword = 'pass'; // 許可するパスワード
+
+            // エラー表示をリセット
+            passwordInput.classList.remove('input-error');
+            teacherError.classList.add('hidden');
+            
+            if (passwordInput.value !== correctPassword) {
+                // パスワードが一致しない場合は送信を阻止
+                e.preventDefault(); 
+                
+                // エラー表示
+                passwordInput.classList.add('input-error');
+                teacherError.classList.remove('hidden');
+            }
+            // パスワードが一致する場合はそのままフォームを送信
+        });
+    </script>
+</body>
+</html>

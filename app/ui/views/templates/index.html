@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>卒業論文提出照合システム</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Noto+Sans+JP&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/js-md5@0.7.3/src/md5.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      background-color: #f5f7fa;
+      margin: 0;
+      padding: 0;
+      color: #333;
+      min-height: 100vh;
+      animation: fadeIn 0.6s ease-in;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .main-wrapper {
+      display: flex;
+      width: 100%;
+      /* コンテンツを中央に寄せる（サイドバーはfixedなので効果は限定的だが記述） */
+      justify-content: center; 
+      transition: all 0.5s ease;
+    }
+    
+    /* デスクトップ用: サイドバーの固定設定 - 右側に配置 */
+    .sidebar {
+      position: fixed;
+      right: 0; 
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      z-index: 1000;
+      
+      width: 200px;
+      background-color: #2c3e50;
+      color: white;
+      padding: 20px 0;
+      box-shadow: -2px 0 5px rgba(0,0,0,0.1); 
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: width 0.5s ease;
+    }
+    
+    .main-wrapper.collapsed .sidebar {
+      width: 60px;
+    }
+    
+    .main-wrapper.collapsed .sidebar-title,
+    .main-wrapper.collapsed .sidebar-nav a span {
+      display: none;
+    }
+    
+    .main-wrapper.collapsed .sidebar-nav a {
+      text-align: center;
+      padding: 15px 0;
+      justify-content: center;
+    }
+    
+    .main-wrapper.collapsed .sidebar-nav a:hover {
+      background-color: #34495e;
+    }
+    
+    .main-wrapper.collapsed .menu-icon {
+      margin: auto;
+    }
+    
+    .menu-header {
+      width: calc(100% - 40px);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 30px;
+      padding: 0 20px;
+    }
+    
+    .menu-icon {
+      font-size: 24px;
+      cursor: pointer;
+      color: white;
+      transition: transform 0.3s ease;
+    }
+    
+    .menu-icon:hover {
+        transform: scale(1.1);
+    }
+    
+    .sidebar-title {
+      font-size: 1.5rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    
+    .sidebar-nav {
+      width: 100%;
+    }
+    
+    .sidebar-nav a {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+      color: #dcdde1;
+      text-decoration: none;
+      padding: 15px 20px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+    
+    .sidebar-nav a:hover {
+      background-color: #34495e;
+      color: white;
+    }
+    
+    .sidebar-nav a.active {
+      background-color: #3498db;
+      color: white;
+      font-weight: 600;
+    }
+    
+    .sidebar-nav a .icon {
+      font-size: 1.2em;
+    }
+    
+    /* デスクトップ用: コンテンツエリアの調整 - 中央寄せとサイドバーとの衝突回避 */
+    .content-wrapper {
+      flex-grow: 1;
+      padding-top: 40px;
+      padding-bottom: 40px;
+      
+      /* 左側のパディングを増やし、中央寄せを最適化 */
+      padding-left: 50px; 
+      /* 右側のパディングを調整 (50px + サイドバーの幅200px = 250px) */
+      padding-right: 250px; 
+      
+      max-width: 900px;
+      /* 中央寄せ */
+      margin-left: auto; 
+      margin-right: auto;
+      
+      transition: padding-right 0.5s ease, padding-left 0.5s ease;
+    }
+
+    .main-wrapper.collapsed .content-wrapper {
+        /* 折りたたみ後の幅を考慮したパディングに変更 */
+        padding-right: 110px; /* 右パディング50px + 折りたたみ後の幅60px = 110px */
+        padding-left: 50px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+    
+    .content-section {
+      display: none;
+      animation: slideIn 0.5s ease-out;
+    }
+
+    .content-section.active {
+      display: block;
+    }
+    
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateX(20px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    }
+    
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #2c3e50;
+      margin-bottom: 20px;
+    }
+    
+    .status-section {
+      border: 1px solid #e0e6e9;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 20px;
+      background-color: #f8fafc;
+    }
+
+    .status-info {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      font-size: 1.1rem;
+    }
+
+    .status-info .icon {
+      font-size: 1.5rem;
+    }
+
+    .status-info.submitted { color: #27ae60; }
+    .status-info.not-submitted { color: #e74c3c; }
+
+    .file-details {
+      font-size: 0.95rem;
+      font-weight: 400;
+      color: #777;
+      margin-top: 8px;
+      margin-bottom: 8px;
+    }
+    
+    .download-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: #3498db;
+        text-decoration: none;
+        font-weight: 600;
+        transition: color 0.3s ease;
+        margin-top: 5px;
+    }
+
+    .download-link:hover {
+        color: #2980b9;
+        text-decoration: underline;
+    }
+
+    .download-link .icon {
+        font-size: 1.1em;
+    }
+    
+    .hash-value {
+        font-size: 0.95rem;
+        font-family: monospace;
+        color: #555;
+        word-break: break-all;
+    }
+
+    .hash-label {
+        font-size: 0.9rem;
+        font-weight: 600;
+        color: #777;
+        margin-top: 10px;
+    }
+
+    .file-upload-section {
+      padding-top: 20px;
+      border-top: 1px solid #e0e6e9;
+    }
+
+    .file-upload-section h4 {
+      margin-top: 0;
+      margin-bottom: 15px;
+      font-weight: 600;
+      color: #555;
+    }
+
+    input[type="file"] {
+      margin-bottom: 10px;
+    }
+
+    button {
+      padding: 10px 20px;
+      font-size: 16px;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.3s ease;
+    }
+
+    button:hover {
+      background-color: #2980b9;
+    }
+
+    .result {
+      font-weight: bold;
+      margin-top: 12px;
+    }
+
+    .highlight {
+      color: #e74c3c;
+    }
+
+    .success {
+      color: #27ae60;
+    }
+
+    .info {
+      font-size: 14px;
+      margin-top: 20px;
+      line-height: 1.6;
+    }
+    
+    .help-content h3 {
+        color: #2c3e50;
+        margin-bottom: 15px;
+    }
+    .help-content p {
+        line-height: 1.8;
+        margin-bottom: 1em;
+    }
+    .help-content ul {
+        line-height: 1.8;
+        padding-left: 20px;
+    }
+    /* コマンドプロンプトなど、長い文字列を保持するコードブロックの表示を修正 */
+    .help-content pre {
+        background-color: #eee;
+        padding: 10px;
+        border-radius: 5px;
+        overflow-x: auto; /* 横スクロールを有効化 */
+        word-wrap: normal; /* 行の折り返しを無効化 */
+        white-space: pre; /* 行の折り返しを無効化 */
+    }
+    
+    /* モバイル表示用の修正: 右側サイドバーに合わせて変更 */
+    @media (max-width: 900px) {
+        .sidebar {
+            width: 150px; 
+            padding: 10px 0;
+            flex-direction: column;
+        }
+
+        .menu-header {
+            width: calc(100% - 40px);
+            margin-bottom: 10px;
+        }
+        
+        .sidebar-nav {
+            display: block; 
+            overflow-x: hidden; 
+            overflow-y: auto; 
+            width: 100%;
+            height: calc(100vh - 70px); 
+            padding-bottom: 10px; 
+        }
+        
+        .sidebar-nav a {
+            padding: 10px 15px;
+            margin-bottom: 5px; 
+            border-radius: 0;
+        }
+        
+        .sidebar-nav a span:last-child {
+             display: inline;
+        }
+        
+        /* コンテンツエリアの調整（中央寄せとサイドバー衝突回避） */
+        .content-wrapper {
+            padding-top: 20px;
+            padding-bottom: 20px;
+            /* 左側のパディングを増やし、中央寄せを最適化 */
+            padding-left: 30px; 
+            /* 右側のパディングを調整 (30px + サイドバーの幅150px = 180px) */
+            padding-right: 180px; 
+            margin-right: auto;
+            margin-left: auto;
+            max-width: none;
+        }
+        
+        .main-wrapper.collapsed .sidebar {
+            width: 150px;
+        }
+        .main-wrapper.collapsed .content-wrapper {
+            padding-right: 180px;
+            padding-left: 30px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="main-wrapper">
+    <div class="sidebar">
+      <div class="menu-header">
+        <span class="sidebar-title">メニュー</span>
+      </div>
+      <nav class="sidebar-nav">
+        <a href="#main" class="active"><span class="icon">🏠</span><span>提出確認・照合</span></a>
+        <a href="#deadlines"><span class="icon">📅</span><span>提出締め切り</span></a>
+        <a href="#what-is-hash"><span class="icon">🔑</span><span>ハッシュ値<br>とは？</span></a>
+        <a href="#how-to-hash"><span class="icon">💻</span><span>ハッシュ値の<br>求め方</span></a>
+        <a href="#how-to-use"><span class="icon">💡</span><span>使用方法<br>(ヘルプ)</span></a>
+        <a href="#contact"><span class="icon">✉️</span><span>お問い合わせ</span></a>
+      </nav>
+    </div>
+    <div class="content-wrapper">
+      <div id="main" class="content-section active">
+        <h1>関西大学環境都市工学部都市システム工学科</h1>
+        <h1>卒業論文提出システム</h1>
+        <br><br>
+        <h2>学籍番号：{{ student_id }}</h2>
+        
+        <div class="card">
+          <div class="section-title">
+            <span class="icon">📄</span>
+            <span>卒論本文</span>
+          </div>
+          
+          <div class="status-section">
+            {% if status.thesis.is_submitted %}
+              <div class="status-info submitted">
+                <span class="icon">✔</span>
+                <span>すでに提出済みです</span>
+              </div>
+              <p class="file-details">ファイル名: {{ status.thesis.filename }}</p>
+              
+              {% if status.thesis.shared_link %}
+              <a href="{{ status.thesis.shared_link | replace('&dl=0', '&dl=0') }}" target="_blank" class="download-link">
+                <span class="icon">👁</span> 
+                提出済みPDFをDropboxで確認
+              </a>
+              {% else %}
+              <p class="file-details highlight">⚠ 確認用リンクがCSVに見つかりませんでした。</p>
+              {% endif %}
+              
+              {% if status.thesis.hash %}
+                <p class="hash-label">Dropbox上のハッシュ値（MD5）：</p>
+                <p class="hash-value">{{ status.thesis.hash }}</p>
+              {% endif %}
+            {% else %}
+              <div class="status-info not-submitted">
+                <span class="icon">❌</span>
+                <span>未提出です</span>
+              </div>
+            {% endif %}
+          </div>
+
+          <div class="file-upload-section">
+            <h4>ファイル照合</h4>
+            <form id="compareThesisForm"> 
+              <input type="file" id="thesisFile" accept=".pdf" required />
+              <button type="submit">アップロードして照合</button>
+            </form>
+            <div class="result" id="thesisResultDisplay"></div>
+          </div>
+        </div>
+        
+        <div class="card">
+          <div class="section-title">
+            <span class="icon">📝</span>
+            <span>アブストラクト（要旨）</span>
+          </div>
+          
+          <div class="status-section">
+            {% if status.abstract.is_submitted %}
+              <div class="status-info submitted">
+                <span class="icon">✔</span>
+                <span>すでに提出済みです</span>
+              </div>
+              <p class="file-details">ファイル名: {{ status.abstract.filename }}</p>
+
+              {% if status.abstract.shared_link %}
+              <a href="{{ status.abstract.shared_link | replace('&dl=0', '&dl=0') }}" target="_blank" class="download-link">
+                <span class="icon">👁</span> 
+                提出済みPDFをDropboxで確認
+              </a>
+              {% else %}
+              <p class="file-details highlight">⚠ 確認用リンクがCSVに見つかりませんでした。</p>
+              {% endif %}
+
+              {% if status.abstract.hash %}
+                <p class="hash-label">Dropbox上のハッシュ値（MD5）：</p>
+                <p class="hash-value">{{ status.abstract.hash }}</p>
+              {% endif %}
+            {% else %}
+              <div class="status-info not-submitted">
+                <span class="icon">❌</span>
+                <span>未提出です</span>
+              </div>
+            {% endif %}
+          </div>
+          
+          <div class="file-upload-section">
+            <h4>ファイル照合</h4>
+             <form id="compareAbstractForm">
+              <input type="file" id="abstractFile" accept=".pdf" required />
+              <button type="submit">アップロードして照合</button>
+            </form>
+            <div class="result" id="abstractResultDisplay"></div>
+          </div>
+        </div>
+      </div>
+      
+      <div id="deadlines" class="content-section">
+          <h3>提出締め切り</h3>
+          <div class="card">
+              <h4>📅 卒論本文・アブストラクト 最終提出</h4>
+              <p><strong>締め切り日：</strong>2026年2月13日（金）</p>
+              <p>※ 期限を過義ないよう、注意してください。</p>
+          </div>
+          <div class="card">
+              <h4>📅 特別審査報告発表会  日時</h4>
+              <p><strong>1日目：</strong>2026年2月16日（月）</p>
+              <table>
+                  <tr><td>セッション1 : 2/16  9:00 - 10:30</td></tr>
+                  <tr><td>セッション2 : 2/16 10:40 - 12:10</td></tr>
+                  <tr><td>セッション3 : 2/16 13:00 - 14:30</td></tr>
+                  <tr><td>セッション4 : 2/16 14:40 - 16:10</td></tr>
+                </table><br>
+              <p><strong>2日目：</strong>2026年2月17日（火）</p>
+                <table>
+                  <tr><td>セッション5 : 2/16  9:00 - 10:30</td></tr>
+                  <tr><td>セッション6 : 2/16 10:40 - 12:10</td></tr>
+                  <tr><td>セッション7 : 2/16 13:00 - 14:30</td></tr>
+                  <tr><td>セッション8 : 2/16 14:40 - 16:10</td></tr>
+                </table><br>
+              <p>発表会場については4101教室、4102教室、4103教室のいずれかです。</p>
+              <p>1発表における持ち時間は、8分間の発表と4分間の質疑応答の合計12分です。</p>
+              <p>詳細については、各研究室担当教授よりご確認ください。</p>
+          </div>
+      </div>
+      <div id="what-is-hash" class="content-section help-content">
+        <h3>ハッシュ値とは？</h3>
+         <p>
+           ハッシュ値（Hash Value）とは、データにつける「短い特別な記号」のことです。長い文章や大きな写真のファイルでも、この記号にすると、いつも決まった長さの短い文字列になります。これを「データの指紋」と考えると分かりやすいです。
+         </p>
+         <p>
+            この「データの指紋」のすごいところは、もし元のデータがほんの少しでも変わると、ハッシュ値が全く別の記号にガラッと変わってしまうことです！
+         </p>
+         <p>
+            この不思議な仕組みのおかげで、私たちは二つの大切なことができるようになります。
+         </p>
+           <ul>
+             <li>
+              改ざん防止：データが途中で誰かにこっそり書き換えられていないか、すぐにチェックできます。元のデータと、記録しておいたハッシュ値を比べるだけでOKです。
+            </li>
+            <li>
+               パスワードを守る：ウェブサイトに登録するパスワードは、そのまま保存せずに、まずハッシュ値に変えて保存されます。ハッシュ値は元のパスワードに戻せない（一方通行）ので、もし悪い人にデータを見られても、元のパスワードはバレにくいのです。
+              </li>
+            </ul>
+         <p>
+              みなさんがインターネットを安全に使うために、このハッシュ値という「短い特別な記号」がいろいろな場所でがんばってくれています！
+          </p>
+        <br><br>
+          <h5>参考文献</h5>
+          <p>
+            <ul>
+              <li>
+                NTT西日本 法人サイト「ICT用語集：ハッシュ」 
+                <br>
+                https://business.ntt-west.co.jp/glossary/words-00172.html
+              </li><br>
+              <li>
+                GMOサインブログ「ハッシュ値にはたくさんの特徴や役割がある!具体的な使い方を理解しよう!」
+                <br>
+                https://www.gmosign.com/media/work-style/hassyuti/
+              </li>
+            </ul>
+          </p>
+        </div>
+
+      <div id="how-to-hash" class="content-section help-content">
+        <h3>ハッシュ値の求め方</h3>
+        <p>提出前のファイルを自分で確認したい場合、以下の方法でハッシュ値を計算できます。</p>
+        
+        <h4>🪟 Windowsの場合</h4>
+        <p>コマンドプロンプトやPowerShellを開き、以下のコマンドを入力してください。</p>
+        <pre><code>certutil -hashfile "C:\Users\your_path\your_submit.pdf" MD5</code></pre>
+        
+        <h4>🍎 macOS / Linuxの場合</h4>
+        <p>ターミナルを開き、以下のコマンドを入力してください。</p>
+        <pre><code>md5 /Users/your_path/your_submit.pdf</code></pre>
+        <p>※ `md5`コマンドが見つからない場合は、代わりに`md5sum`を試してみてください。</p>
+      </div>
+      
+      <div id="how-to-use" class="content-section help-content">
+        <h3>使用方法（ヘルプ）</h3>
+        
+        <h4>システム概要</h4>
+        <p>本システムは、あなたがDropboxに提出した卒業論文やアブストラクトの**提出状況を照会し、提出済みファイルと手元のファイルが同一であるかを確認する**ためのものです。提出はできませんのでご注意ください。</p>
+
+        <h4>このシステムのアクセス方法</h4>
+        <p>**http://127.0.0.1:5000/（学籍番号）**または、**http://127.0.0.1:5000/home**にアクセスすることで、システムを使用することができます。</p>
+
+        <h4>提出について</h4>
+        <p>このページからの提出はできません。提出は**個人ごとに配布された提出リンク**より行ってください。</p>
+        <p>本システムが**閲覧と照合機能に限定**することで、他の学生による不正な提出や、ファイルの上書き・改ざんといったセキュリティリスクを防ぐための措置です。</p>
+        <p>提出が完了すると、Dropboxに保存されたファイルのハッシュ値が自動的に計算され、このシステムに反映されます。提出後、しばらく時間がかかる場合がありますので、しばらく待ってからページを再読み込みしてください。</p>
+
+        <h4>ファイルの照合方法</h4>
+        <p>手元にあるファイルが、提出したファイルと同一であるか確認できます。「ファイル照合」セクションで手元のPDFを選択し、「アップロードして照合」ボタンを押してください。</p>
+        <ul>
+            <li>✅ **一致**: 手元のファイルと提出済みのファイルが完全に一致しています。</li>
+            <li>❌ **不一致**: 手元のファイルと提出済みのファイルが異なります。内容を再確認してください。</li>
+        </ul>
+
+        <h4>なぜPDF形式なのか？</h4>
+        <p>PDF形式は、異なる環境（OSやソフトウェア）でも同じレイアウトで表示されることが保証されているため、**最終成果物として適しています**。これにより、提出後にレイアウトが崩れるといった問題を避けることができます。</p>
+        
+        <h4>WordやLaTeXからPDFを作成するには？</h4>
+        <p>ほとんどのソフトウェアにはPDFとして保存する機能が備わっています。</p>
+        <ul>
+            <li>**Word**：`ファイル` → `エクスポート` → `PDF/XPSドキュメントの作成`</li>
+            <li>**LaTeX**：PDFコンパイラ（pdfLaTeXなど）を使用してコンパイルすることでPDFが生成されます。</li>
+        </ul>
+      </div>
+      
+      <div id="contact" class="content-section help-content">
+          <h3>お問い合わせ</h3>
+          <p>どうしてもわからないこと、不明なこと、バグなどがあった場合は、以下のメールアドレスまでご連絡ください。</p>
+          <p><strong><a href="mailto:k553845@ksnsai-u.ac.jp">k553845@kansai-u.ac.jp</a></strong></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const studentId = '{{ student_id }}'; 
+
+    /**
+     * ファイルの内容を読み込み、MD5ハッシュを計算する（フロントエンドでのハッシュ計算）
+     * @param {File} file - アップロードされたファイルオブジェクト
+     * @returns {Promise<string>} MD5ハッシュ値
+     */
+    function calculateMD5Hash(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = function(event) {
+                const hash = md5(event.target.result);
+                resolve(hash);
+            };
+            reader.onerror = function(error) {
+                reject(error);
+            };
+            reader.readAsArrayBuffer(file);
+        });
+    }
+
+    /**
+     * サーバーへファイルをアップロードし、ハッシュ照合APIを呼び出す
+     * @param {string} fileInputId - ファイル入力要素のID
+     * @param {string} resultDisplayId - 結果表示要素のID
+     * @param {string} fileType - ファイルタイプ ('thesis' or 'abstract')
+     */
+    async function compareFile(fileInputId, resultDisplayId, fileType) {
+        const fileInput = document.getElementById(fileInputId);
+        const resultDisplay = document.getElementById(resultDisplayId);
+        
+        resultDisplay.textContent = '計算中...';
+        resultDisplay.className = 'result';
+
+        if (fileInput.files.length === 0) {
+            resultDisplay.textContent = '⚠ ファイルを選択してください。';
+            resultDisplay.className = 'result highlight';
+            return;
+        }
+
+        const file = fileInput.files[0];
+        let yourHash;
+
+        try {
+            // 1. ファイルからMD5ハッシュ値を計算
+            yourHash = await calculateMD5Hash(file);
+            
+            // 画面表示されている提出済みハッシュ値を取得
+            let dropboxHashDisplay = '';
+            const targetCard = document.getElementById(fileInputId).closest('.card');
+
+            if (targetCard) {
+                const hashElement = targetCard.querySelector('.hash-value');
+                if (hashElement) {
+                     dropboxHashDisplay = hashElement.textContent.trim();
+                }
+            }
+
+            // 2. サーバーへアップロードし、照合APIを呼び出す
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('student_id', studentId);
+            formData.append('file_type', fileType);
+            formData.append('dropbox_hash_display', dropboxHashDisplay); 
+            
+            // デバッグ情報
+            console.log("DEBUG: Sending API Request Data:");
+            console.log(`  File Type: ${fileType}`);
+            console.log(`  Student ID: ${studentId}`);
+            console.log(`  Your Hash (Calculated): ${yourHash}`);
+            console.log(`  Dropbox Hash (Display): ${dropboxHashDisplay}`);
+
+            const response = await fetch('/api/verify_hash', {
+                method: 'POST',
+                body: formData
+            });
+
+            if (!response.ok) {
+                 const errorText = await response.text();
+                 throw new Error(`サーバーエラー: ${response.status} - ${errorText}`);
+            }
+
+            const result = await response.json();
+            
+            // ★★★ 修正箇所: サーバーからのレスポンス結果を厳密にチェックする ★★★
+
+            // 1. エラーチェック
+            if (result.error) {
+                resultDisplay.innerHTML = `❌ エラー: ${result.error}<br/>あなたのハッシュ値：<code>${result.your_hash || yourHash}</code>`;
+                resultDisplay.className = 'result highlight';
+                return;
+            }
+
+            // 2. 照合結果チェック
+            if (result.match) {
+                // 照合結果がTrueの場合
+                resultDisplay.innerHTML = `✅ 一致しています！<br/>ハッシュ値：<code>${result.your_hash}</code>`;
+                resultDisplay.className = 'result success';
+            } else {
+                // 照合結果がFalseの場合
+                resultDisplay.innerHTML = `❌ 不一致です。<br/>あなたのハッシュ値：<code>${result.your_hash}</code><br/>提出済みハッシュ値：<code>${result.dropbox_hash}</code>`;
+                resultDisplay.className = 'result highlight';
+            }
+            // -------------------------------------------------------------
+
+        } catch (error) {
+            console.error(error);
+            resultDisplay.textContent = `エラー: 照合通信に失敗しました。詳細: ${error.message}`;
+            resultDisplay.className = 'result highlight';
+        }
+    }
+    
+    // フォームのイベントリスナー
+    document.getElementById('compareThesisForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      await compareFile('thesisFile', 'thesisResultDisplay', 'thesis');
+    });
+    
+    document.getElementById('compareAbstractForm').addEventListener('submit', async function(e) {
+      e.preventDefault();
+      await compareFile('abstractFile', 'abstractResultDisplay', 'abstract');
+    });
+
+    // 表示切り替えロジック
+    document.querySelectorAll('.sidebar-nav a').forEach(link => {
+      link.addEventListener('click', function(e) {
+        e.preventDefault();
+        document.querySelectorAll('.content-section').forEach(section => {
+          section.classList.remove('active');
+        });
+        document.querySelectorAll('.sidebar-nav a').forEach(navLink => {
+          navLink.classList.remove('active');
+        });
+        const targetId = this.getAttribute('href').substring(1);
+        document.getElementById(targetId).classList.add('active');
+        this.classList.add('active');
+      });
+    });
+    
+    function toggleSidebar() {
+        document.querySelector('.main-wrapper').classList.toggle('collapsed');
+    }
+  </script>
+</body>
+</html>

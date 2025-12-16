@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ lab_name }} 研究室 提出状況</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Inter', 'Noto Sans JP', sans-serif; background-color: #f7f7f7; }
+        .status-cell { font-weight: 600; text-align: center; }
+        /* 提出済み/未提出のセルの背景と文字色 */
+        .submitted { background-color: #d1fae5; color: #065f46; } /* 緑系 */
+        .not-submitted { background-color: #fee2e2; color: #991b1b; } /* 赤系 */
+        
+        /* リンクが存在する場合のコンテナスタイル */
+        .link-container { 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: center; 
+            padding: 8px; /* パディングを調整 */
+            height: 100%; /* セルいっぱいに広げる */
+        }
+        
+        /* 提出済みリンクのスタイル */
+        .link-text-view {
+             text-decoration: none; 
+             color: inherit; 
+             font-weight: bold;
+             display: inline-flex;
+             align-items: center;
+             margin-top: 4px;
+        }
+        .link-text-view:hover { 
+            text-decoration: underline; 
+            color: #1d4ed8; /* ホバー時にリンク色強調 */
+        }
+        
+        /* リンクアイコンのスタイルを改善 */
+        .link-icon { 
+            height: 18px; 
+            width: 18px; 
+            margin-right: 4px; 
+            vertical-align: middle; 
+            color: #1d4ed8; /* リンク色 */
+            transition: color 0.15s;
+        }
+        
+        /* ファイル名アイコンのスタイル */
+        .file-icon {
+            height: 18px; 
+            width: 18px; 
+            margin-right: 4px;
+            color: #4b5563; /* ファイル色 */
+        }
+        
+        /* 承認ステータスバッジ */
+        .approved { background-color: #bfdbfe; color: #1e40af; border-radius: 4px; padding: 2px 8px; font-weight: bold;}
+        .pending { background-color: #fef9c3; color: #a16207; border-radius: 4px; padding: 2px 8px; font-weight: bold; }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+    <div class="max-w-7xl mx-auto bg-white p-6 sm:p-10 rounded-xl shadow-2xl">
+        <h1 class="text-3xl sm:text-4xl font-extrabold text-gray-800 mb-6 border-b pb-3">
+            {{ lab_name }} 研究室の提出状況
+        </h1>
+
+        <div class="mb-6 p-4 border border-indigo-200 rounded-lg bg-indigo-50 flex flex-wrap gap-4 items-center justify-center">
+            <span class="font-bold text-indigo-800 mr-2">研究室別 概要集:</span>
+            {% if lab_urls.abstract_url %}
+                <a href="{{ lab_urls.abstract_url }}" target="_blank" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-md text-sm transition shadow">
+                    概要 (Abstract)
+                </a>
+            {% else %}
+                <span class="text-gray-500 text-sm">概要集 (Abstract) リンクなし</span>
+            {% endif %}
+
+            {% if lab_urls.thesis_url %}
+                <a href="{{ lab_urls.thesis_url }}" target="_blank" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-4 rounded-md text-sm transition shadow">
+                    本論 (Full-Text)
+                </a>
+            {% else %}
+                <span class="text-gray-500 text-sm">概要集 (Full-Text) リンクなし</span>
+            {% endif %}
+        </div>
+        
+        <a href="{{ url_for('teacher_home') }}" 
+           class="inline-flex items-center text-indigo-600 hover:text-indigo-800 transition duration-150 mb-6 font-medium text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            研究室選択に戻る
+        </a>
+
+        {% if students %}
+        <div class="overflow-x-auto shadow-lg rounded-lg border border-gray-200">
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th rowspan="2" class="px-3 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">学籍番号 - 氏名</th>
+                        <th colspan="2" class="px-3 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider border-b border-gray-200">概要 (Abstract)</th>
+                        <th colspan="2" class="px-3 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider border-b border-gray-200">本論 (Full-Text)</th>
+                    </tr>
+                    <tr>
+                        <th class="px-3 py-2 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">提出状況</th>
+                        <th class="px-3 py-2 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">承認欄</th>
+                        <th class="px-3 py-2 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">提出状況</th>
+                        <th class="px-3 py-2 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">承認欄</th>
+                    </tr>
+                </thead>
+                <tbody class="bg-white divide-y divide-gray-200">
+                    {% for student in students %}
+                    <tr id="row-{{ student.student_id }}">
+                        <td class="px-3 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{{ student.student_id }} - {{ student.student_name }}</td>
+                        
+                        <td class="link-cell text-sm {{ 'submitted' if student.abstract_submitted else 'not-submitted' }}">
+                            <div class="link-container">
+                                {% if student.abstract_submitted %}
+                                    <span class="font-bold">提出済み</span>
+                                    {% if student.abstract_link %}
+                                        <a href="{{ student.abstract_link }}" target="_blank" class="text-xs mt-1 link-text-view">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="link-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                            </svg>
+                                            PDFを閲覧
+                                        </a>
+                                    {% else %}
+                                        <div class="text-xs text-gray-700 mt-1 flex items-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="file-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                                            </svg>
+                                            リンク未生成
+                                        </div>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="font-bold">未提出</span>
+                                {% endif %}
+                            </div>
+                        </td>
+                        
+                        <td class="px-3 py-4 whitespace-nowrap text-center">
+                            <span id="abstract-approval-{{ student.student_id }}" 
+                                  class="{% if student.abstract_approved %}approved{% else %}pending{% endif %}">
+                                {% if student.abstract_approved %}承認済み{% else %}未承認{% endif %}
+                            </span>
+                            
+                            <button id="abstract-button-{{ student.student_id }}"
+                                    onclick="approveSubmission('{{ student.student_id }}', 'abstract', '{{ student.lab_id }}', '{{ lab_name }}')" 
+                                    class="mt-2 text-white font-bold py-1 px-2 rounded text-xs transition duration-150 ease-in-out 
+                                           {% if student.abstract_approved %}bg-red-500 hover:bg-red-600{% else %}bg-indigo-500 hover:bg-indigo-600{% endif %}"
+                                    {% if not student.abstract_submitted %}disabled title="ファイルが未提出のため、承認ステータスを変更できません"{% endif %}>
+                                {% if student.abstract_approved %}承認取り消し{% else %}承認する{% endif %}
+                            </button>
+                        </td>
+                        
+                        <td class="link-cell text-sm {{ 'submitted' if student.thesis_submitted else 'not-submitted' }}">
+                            <div class="link-container">
+                                {% if student.thesis_submitted %}
+                                    <span class="font-bold">提出済み</span>
+                                    {% if student.thesis_link %}
+                                        <a href="{{ student.thesis_link }}" target="_blank" class="text-xs mt-1 link-text-view">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="link-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                              <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                            </svg>
+                                            PDFを閲覧
+                                        </a>
+                                    {% else %}
+                                        <div class="text-xs text-gray-700 mt-1 flex items-center">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="file-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h4l2 2h4a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
+                                            </svg>
+                                            リンク未生成
+                                        </div>
+                                    {% endif %}
+                                {% else %}
+                                    <span class="font-bold">未提出</span>
+                                {% endif %}
+                            </div>
+                        </td>
+
+                        <td class="px-3 py-4 whitespace-nowrap text-center">
+                            <span id="thesis-approval-{{ student.student_id }}" 
+                                  class="{% if student.thesis_approved %}approved{% else %}pending{% endif %}">
+                                {% if student.thesis_approved %}承認済み{% else %}未承認{% endif %}
+                            </span>
+                            
+                            <button id="thesis-button-{{ student.student_id }}"
+                                    onclick="approveSubmission('{{ student.student_id }}', 'thesis', '{{ student.lab_id }}', '{{ lab_name }}')" 
+                                    class="mt-2 text-white font-bold py-1 px-2 rounded text-xs transition duration-150 ease-in-out
+                                           {% if student.thesis_approved %}bg-red-500 hover:bg-red-600{% else %}bg-indigo-500 hover:bg-indigo-600{% endif %}"
+                                    {% if not student.thesis_submitted %}disabled title="ファイルが未提出のため、承認ステータスを変更できません"{% endif %}>
+                                {% if student.thesis_approved %}承認取り消し{% else %}承認する{% endif %}
+                            </button>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="p-6 bg-blue-50 border-l-4 border-blue-500 rounded-lg">
+            <p class="text-lg text-blue-800 font-semibold">この研究室の学生データは登録されていません。</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <script>
+        function approveSubmission(studentId, fileType, labId, labName) {
+            const approvalSpan = document.getElementById(`${fileType}-approval-${studentId}`);
+            const button = document.getElementById(`${fileType}-button-${studentId}`);
+            
+            // 提出済みチェック (ボタンがdisabledでなければ実行可能)
+            if (button.disabled) {
+                console.log("ファイルが未提出のため、承認ステータスを変更できません。");
+                return;
+            }
+
+            // 現在の状態を取得
+            const isApproved = approvalSpan.classList.contains('approved');
+            const newApprovedState = !isApproved;
+
+            // ローディング状態の表示
+            button.textContent = '処理中...';
+            button.disabled = true;
+
+            fetch('{{ url_for("approve_submission") }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    student_id: studentId,
+                    file_type: fileType,
+                    lab_id: labId,
+                    lab_name: labName
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 処理完了後、ボタンを元に戻す
+                button.disabled = false;
+                
+                if (data.success) {
+                    // スタイルとテキストの更新
+                    if (data.approved) {
+                        approvalSpan.textContent = '承認済み';
+                        approvalSpan.classList.remove('pending');
+                        approvalSpan.classList.add('approved');
+                        
+                        button.textContent = '承認取り消し';
+                        button.classList.remove('bg-indigo-500', 'hover:bg-indigo-600');
+                        button.classList.add('bg-red-500', 'hover:bg-red-600');
+                        
+                    } else {
+                        approvalSpan.textContent = '未承認';
+                        approvalSpan.classList.remove('approved');
+                        approvalSpan.classList.add('pending');
+                        
+                        button.textContent = '承認する';
+                        button.classList.remove('bg-red-500', 'hover:bg-red-600');
+                        button.classList.add('bg-indigo-500', 'hover:bg-indigo-600');
+                    }
+                } else {
+                    alert(`承認処理に失敗しました: ${data.error}`);
+                    // 失敗した場合、元の状態に戻す（この時点ではDOMの変更は起こっていないはず）
+                    button.textContent = isApproved ? '承認取り消し' : '承認する'; 
+                }
+            })
+            .catch(error => {
+                console.error('Fetch Error:', error);
+                alert('通信エラーが発生しました。');
+                // 失敗した場合、元の状態に戻す
+                button.disabled = false;
+                button.textContent = isApproved ? '承認取り消し' : '承認する'; 
+            });
+        }
+    </script>
+</body>
+</html>

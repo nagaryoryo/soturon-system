@@ -1,0 +1,45 @@
+\pagestyle{plain}
+\renewcommand{\baselinestretch}{0.9}
+\setlength{\topmargin}{-3.5cm}%{-0.8 cm}\n\
+\setlength{\textheight}{28.0cm}
+\setlength{\oddsidemargin}{-1in}% -1インチを代入して事実上の余白をゼロに\n\
+\addtolength{\oddsidemargin}{5mm}% 左余白 10mm\n\
+\setlength{\textwidth}{\paperwidth}% 紙の幅を代入\n\
+\addtolength{\textwidth}{-5mm}% 左余白(10mm)+右余白(10mm)を引く\n\
+\usepackage{colortbl}
+\usepackage{otf}
+\usepackage{multirow}
+\usepackage{caption}
+\usepackage{multicol}
+\usepackage{graphicx}
+\usepackage{bmpsize}
+\usepackage{color}
+\usepackage[width=1.3cm,height=1.2cm]{thumbs}
+\pagenumbering{arabic}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{ascmac}
+\usepackage{titlesec}
+\usepackage{array,booktabs}
+\usepackage{fancybox}
+\usepackage{here}
+\usepackage{slashbox}
+\usepackage{url}
+\usepackage{comment}
+\titleformat{\chapter}% command\n\
+    [block]% shape\n\
+    {\bfseries\Huge}% format\n\
+    {Chapter \thechapter:}% label\n\
+    {0.5em}% sep\n\
+    {\centering}% before-code\n\
+\usepackage{hyperref}
+\usepackage{pxjahyper}
+\hypersetup{% hyperrefオプションリスト\n\
+setpagesize=false,
+ bookmarksnumbered=true,%\n\
+ bookmarksopen=true,%\n\
+ colorlinks=true,%\n\
+ linkcolor=blue,
+ citecolor=blue,
+ urlcolor=blue,
+}
